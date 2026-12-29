@@ -1,214 +1,143 @@
 # Dojo Sequence
 
-**A structured training curriculum for learning Tekken 8 characters.**
+A training curriculum for learning Tekken 8 characters: ordered lessons and drills first, then a searchable reference for frame data, punishers, combos and matchups.
 
 **Live: [dojo-sequence.vercel.app](https://dojo-sequence.vercel.app)**
 
-Instead of dumping a 100-move list on you, Dojo Sequence teaches a character as
-a strict, ordered curriculum — and then keeps being useful as a reference once
-you know it: **learn → drill → unlock**, plus a searchable movelist, punish
-sheet, combo list and matchup notes.
+![Next.js 16](https://img.shields.io/badge/Next.js-16-black)
+![React 19](https://img.shields.io/badge/React-19-149eca)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6)
+![Tailwind CSS 4](https://img.shields.io/badge/Tailwind_CSS-4-38bdf8)
+![PWA](https://img.shields.io/badge/PWA-works_offline-5a0fc8)
 
-Ships with complete curricula for **eleven characters** — Kazuya, Lars,
-Bryan, Jin, King, Dragunov, Steve, Hwoarang, Yoshimitsu, Devil Jin and
-Victor — plus a reference layer built on 1,198 moves of frame data
-cross-verified against [Wavu Wiki](https://wavu.wiki)'s live database
-(Season 3) and execution tips written specifically for leverless/hitbox
-players.
+![Character select screen titled Choose Your Fighter: eleven playable characters marked ready, ten more shown as locked, and Kazuya selected with 0 of 45 items learned](docs/screenshots/home.png)
 
-## Features
+## What it does
+
+The characters here have between 56 and 168 tracked moves each, with no obvious place to start. Dojo Sequence teaches the important ones in a fixed order, then stays useful as a reference.
 
 **Learn**
 
-- **Linear unlocks** — stages (and items within them) unlock in strict order;
-  locked content stays visible so you always see the road ahead
-- **Session mode** — a fast, focused loop over your next items + retention reps
-- **Drills** — consecutive reps, total reps, accuracy sets, timed holds and
-  concept checklists tell you what to practise and how much of it; marking an
-  item learned is your call, not a rep counter's
-- **Retention** — already-learned items resurface based on how stale they are
-- **Quiz** — an untimed knowledge quiz generated from the frame tables, and a
-  timed punish-reaction drill
+- Curricula for **eleven characters**: Kazuya, Lars, Bryan, Jin, King, Dragunov, Steve, Hwoarang, Yoshimitsu, Devil Jin and Victor.
+- Stages and items unlock in order. Locked content stays visible, so the road ahead is always on screen.
+- Session mode queues your next items plus the learned ones you have left longest.
+- Two quizzes: an untimed one generated from the frame tables, and a timed punish-reaction drill.
+- Execution tips written for leverless controllers.
 
-**Reference** — the screens you keep open with the game running
+**Look things up**
 
-- **Movelist** — every move in the verified table, searchable by notation,
-  name or property, filterable by height, speed (i10/i13/i15) and traits
-  (launcher, homing, Heat engager, plus on block, launch-punishable…)
-- **Punishers** — "they are -12, what do I hit?", by disadvantage, for
-  standing, crouching, back-turned, grounded and whiff punishes
-- **Combos** — 537 routes grouped by the launcher they work from, with damage
-  and recoverable damage
-- **Matchups** — the other half of the game: the opponent's fast lows, plus
-  frames, homing moves and launch-punishable moves, each paired with the
-  punisher *your* character actually uses at that disadvantage
+- **Movelist**: 1,198 moves, searchable by notation, name or property, with filters for height, speed and traits.
+- **Punishers**: what to hit at a given disadvantage, by situation.
+- **Combos**: 537 routes grouped by launcher.
+- **Matchups**: the opponent's fast lows and punishable moves, paired with the answer your character has.
 
-**Everywhere**
+It installs to a home screen, works offline apart from video clips, and saves progress in the browser with JSON export and import.
 
-- **Progress that survives** — everything persists in `localStorage`, with
-  validated JSON export/import
-- **Works offline** — installs to a home screen and keeps working without a
-  connection (move clips stream from the wiki, so those need one)
-- **Fully responsive** — designed for a phone next to your controller
-- **Accessible** — keyboard navigable, screen-reader status messaging, honors
-  `prefers-reduced-motion` plus an in-app reduce-motion toggle
+## How it is built
 
-## Stack
+Next.js App Router, React, TypeScript, Tailwind CSS and Motion. Every page is prerendered and there is **no backend**: no accounts, no database, no API of its own.
 
-Next.js (App Router, Server Components, fully static output) · React ·
-TypeScript · Tailwind CSS · Motion (`motion/react`) · Lucide icons.
-**No backend** — no accounts, no database, no API. Everything runs in the
-browser.
-
-## Develop
-
-```bash
-npm install
-npm run dev    # http://localhost:3000
-npm run build  # production build (fully static)
-npm run lint
-npm test       # unit tests (node:test, no framework)
+```mermaid
+flowchart LR
+  W[(Wavu Wiki<br/>public API)] -->|fetch scripts| D[Baked JSON<br/>frames, punishers, combos]
+  V[verify scripts] -->|diff| D
+  W --> V
+  D --> S[Static build]
+  S --> B[Browser]
+  W -->|daily check, sanitised| B
+  B <--> L[(localStorage)]
 ```
 
-Six data checks run against the live sources, not fixtures:
+### Decisions worth reading
 
-| | |
-| --- | --- |
-| `npm run verify:frames` | every frame value, level, damage and total against Wavu's Cargo API |
-| `npm run verify:punishers` | every punish sheet against Wavu's punisher pages |
-| `npm run verify:combos` | every combo route against Wavu's combo pages |
-| `npm run verify:quiz` | every generated question re-derived from the tables |
-| `npm run verify:claims` | prose and notes against the values they describe |
-| `npm run verify:videos` | every baked clip URL still resolves |
+**The data can be checked against its source.** Frame numbers live in one JSON table per character, stamped with game version and verification date. [`verify-frame-data.mjs`](scripts/verify-frame-data.mjs) diffs the tables against Wavu Wiki's live database and exits non-zero on drift. The few values it cannot compare strictly are printed as warnings. Separate scripts check punishers, combos, quiz answers, and even whether the [written notes](scripts/verify-claims.mjs) contradict the numbers they describe.
 
-`npm test` covers the logic those cannot: persistence and schema migration,
-unlock rules, import validation, the sanitiser that decides whether a value
-fetched from a wiki is allowed to render, the parsers that turn Wavu's exact
-strings into filterable numbers, and the joins between the baked wiki data and
-the frame tables.
+**Live data is treated as untrusted.** While the app is open it checks a character's table against the wiki at most once a day and highlights anything a patch changed. Anyone can edit a wiki, so [`live-frames.ts`](src/lib/live-frames.ts) only accepts values matching a strict pattern. A vandalised cell is discarded, not rendered.
 
-Authoring scripts, run when adding a character or after a patch:
+**The quiz would rather skip than guess.** [`quiz-generator.ts`](src/lib/quiz-generator.ts) builds questions from the frame tables and drops any move whose data is ambiguous. It also guards against a wrong option that is accidentally correct, and against one that gives itself away by formatting.
 
-| | |
-| --- | --- |
-| `node scripts/add-moves.mjs <character> key=Wavu-Id …` | add moves to a frame table, straight from the live database |
-| `npm run fetch:videos` | bake move-demo clip URLs |
-| `npm run fetch:punishers` | bake the punisher tables |
-| `npm run fetch:combos` | bake the combo routes |
-| `npm run sync:damage` | recompute each move's total damage from the live rows |
+**Offline without stale shells.** [`sw.js`](public/sw.js) serves hashed build assets cache-first and everything else network-first. Caching HTML first would leave someone on an old page that asks for files that no longer exist.
 
-## Deploy
+**Stored data is validated on the way in.** [`store.ts`](src/lib/store.ts) and [`export.ts`](src/lib/export.ts) check everything read from `localStorage` or an imported file, dropping malformed entries instead of crashing.
 
-Push to GitHub and import into [Vercel](https://vercel.com). Every route is
-prerendered static HTML.
+The Content Security Policy in [`next.config.ts`](next.config.ts) limits outgoing connections to the site itself, Wavu Wiki and the feedback form service.
 
-One optional environment variable, for the `/feedback` form:
+## Run it locally
+
+Use Node 24. The tests rely on its built-in TypeScript support.
+
+```bash
+git clone https://github.com/UmaisNisar/dojo-sequence.git
+cd dojo-sequence
+npm install
+npm run dev      # http://localhost:3000
+npm run build    # production build
+```
+
+No environment variables are required. One is optional:
 
 | Variable | Purpose |
 | --- | --- |
-| `NEXT_PUBLIC_WEB3FORMS_KEY` | [Web3Forms](https://web3forms.com) access key that reports are delivered to. |
+| `NEXT_PUBLIC_WEB3FORMS_KEY` | [Web3Forms](https://web3forms.com) access key for the `/feedback` form. Without it the form is disabled and says so. |
 
-Without it the form renders disabled and says so, rather than silently
-dropping what someone writes. The key is public by design — it names the
-destination inbox and cannot read anything back — so it is safe in a client
-bundle, and lives in an env var only so it can be rotated without a commit.
+The key is public by design: it identifies the destination inbox and cannot read anything back.
 
-## Add a character
-
-1. Build the frame table with `node scripts/add-moves.mjs <name> key=Wavu-Id …`
-2. Create `src/data/characters/<name>.ts` exporting a `Character`
-3. Register it in `src/data/characters/index.ts`, `frames.ts`, `punishers.ts`
-   and `combos.ts`
-4. `npm run fetch:videos && npm run fetch:punishers && npm run fetch:combos`
-5. Verify: `npm run verify:frames`, `:punishers`, `:combos`, `:quiz`, `:claims`
-
-The UI, progression engine, routing, and persistence are all
-character-agnostic — the movelist, punish sheet, combo list and matchup sheet
-appear automatically once the data is registered.
-
-## Frame data accuracy
-
-Frame numbers live in exactly one place per character:
-`src/data/characters/<name>.frames.json` — a table stamped with the game
-version, verification date, and sources. The UI renders frame panels from this
-table (nothing is hand-typed into components), always states which patch it
-was verified against, and warns the user automatically when the data is old
-enough that a patch has plausibly shipped.
-
-**While the app is open**, it background-checks the bundled table against Wavu
-Wiki's live database (MediaWiki's anonymous CORS API) at most once per day.
-Values a patch changed render live in the frame panels — highlighted and
-labeled — and the provenance line reports the check result. Offline, the app
-falls back to bundled values with the normal staleness warning. Live values
-pass a strict sanitizer before they can render.
-
-**After every Tekken patch** (to re-baseline the bundled table, prose, and
-quiz answers):
+## Tests and data checks
 
 ```bash
-npm run verify:frames
+npm test         # unit tests on node:test, no framework
+npm run lint
 ```
 
-This diffs the entire table against the same live database and reports exactly
-which values drifted. Update the JSON, re-check any prose that cites the
-changed values, bump `gameVersion` / `verifiedAt`, re-run until green, and
-redeploy.
+The unit tests cover unlock rules, retention, persistence, import validation, the sanitiser for wiki values, the parsers that turn wiki strings into filterable numbers, and the joins between data tables.
 
-## Architecture
+| Data check | What it compares |
+| --- | --- |
+| `npm run verify:frames` | Frame values, levels and damage against Wavu's API |
+| `npm run verify:punishers` | Punish sheets against Wavu's punisher pages |
+| `npm run verify:combos` | Combo routes against Wavu's combo pages |
+| `npm run verify:quiz` | Generated questions against the tables |
+| `npm run verify:claims` | Written notes against the values they describe |
+| `npm run verify:videos` | Every clip URL still resolves |
+
+### After a game patch
+
+Run `npm run verify:frames`, update the values it reports, re-check any prose that cites them, bump `gameVersion` and `verifiedAt`, and re-run until it passes.
+
+### Adding a character
+
+1. Build the frame table: `node scripts/add-moves.mjs <name> key=Wavu-Id ...`
+2. Write the curriculum in `src/data/characters/<name>.ts`.
+3. Register it in `src/data/characters/index.ts`, `frames.ts`, `punishers.ts` and `combos.ts`.
+4. Run `npm run fetch:videos`, `fetch:punishers` and `fetch:combos`.
+5. Run the verify scripts above.
+
+The UI, routing and progression code do not special-case characters, so the new pages appear once the data is registered.
+
+## Project layout
 
 ```
-src/
-  app/         # App Router routes (all static; dynamic segments via generateStaticParams)
-  components/  # UI components + views
-  data/        # curricula + baked frame/punisher/combo tables (static, typed)
-  hooks/       # ProgressProvider (single reducer owns all state)
-  lib/         # progression engine, move readings, persistence, import/export
-  types/       # domain models: Character → Stage → TrainingItem → Drill
+src/app/         routes, all prerendered
+src/components/  UI components and one view per screen
+src/data/        curricula plus baked frame, punisher and combo tables
+src/hooks/       progress state, live frame checks, swipe
+src/lib/         progression rules, move parsing, quiz, storage, import/export
+scripts/         fetch and verify tools
+tests/           unit tests
 ```
 
-Progression rules (unlocks, session planning, retention scoring) live in
-`src/lib/progression.ts`; the readings that turn Wavu's exact strings into
-filterable numbers live in `src/lib/move-traits.ts` — components never
-re-implement either.
-`localStorage` access is isolated behind `src/lib/store.ts`, and every byte
-read from storage or an imported file is validated before it touches app state.
-
-## Offline
-
-`app/manifest.ts` makes the app installable, and `public/sw.js` keeps it
-working without a connection. Hashed `/_next/static/**` assets are served
-cache-first — the filename IS the version, so a cached one is never stale.
-Everything else is network-first and only falls back to the cache, because
-serving an HTML document cache-first is how you hand someone last week's shell
-and leave it requesting chunk hashes that no longer exist.
-
-Move clips are deliberately not cached: they are cross-origin and opaque, so
-the browser would charge their full padded size against the origin quota
-without ever letting the app read them. Every number those clips illustrate is
-in the bundle, so the whole app works offline except the video.
+Unlock and retention rules live only in [`progression.ts`](src/lib/progression.ts), and move parsing only in [`move-traits.ts`](src/lib/move-traits.ts). Components do not re-implement either.
 
 ## Privacy
 
-Your training progress never leaves your browser — it lives in `localStorage`
-and there is no account, no server and no database to hold it.
+Training progress never leaves the browser. The live site uses Vercel Web Analytics for aggregate traffic. Feedback goes straight from the browser to Web3Forms with your message, browser string and window size, plus an email address only if you give one.
 
-The site does record aggregate traffic through Vercel Web Analytics: page
-paths, referrer, country, browser and device type. It sets no cookies, stores
-no IP addresses, and identifies visitors by a hash that is discarded every 24
-hours, so visits cannot be linked across days or across sites. It cannot see
-your progress. The dashboard is private to the project owner.
+## Status and limitations
 
-Reports sent from `/feedback` go straight from your browser to Web3Forms,
-which forwards them to the maintainer. They carry what you type plus your
-browser string and window size, which is stated on the form itself — no
-training progress and no identifiers. Email is optional and used only to
-reply.
+- The bundled tables were verified in August 2026 against game version 3.02.01. The app warns when a table is more than 120 days old and no live check has succeeded.
+- Ten more characters are listed as locked. They have no content yet.
+- Marking an item learned is your own call. The app does not read controller input.
+- Progress lives in one browser. Moving devices means exporting and importing a file.
+- The data checks are run by hand; there is no CI workflow in the repository.
 
-Security headers, including the Content Security Policy, are defined in
-`next.config.ts`. `connect-src` and `media-src` pin the only reachable third
-parties to `wavu.wiki` and the form endpoint.
-
----
-
-Dojo Sequence is a fan-made training tool and is not affiliated with Bandai
-Namco. Frame data can shift between patches — when in doubt, verify in-game.
+Dojo Sequence is a fan-made training tool and is not affiliated with Bandai Namco.
